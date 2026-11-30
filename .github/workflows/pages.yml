@@ -11,36 +11,8 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  source:
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    outputs:
-      revision: ${{ steps.revision.outputs.sha }}
-    steps:
-      - uses: actions/checkout@v6
-      - name: Instalează sursa la prima publicare
-        run: |
-          if [ -f scripts/build.py ]; then exit 0; fi
-          test "$GITHUB_REF" = refs/heads/main
-          echo 'f4afbbae57251efe26b8773afc309127125c5653f6a58e5e160ae5ba6c021b46  site-literar-sursa.zip' | sha256sum --check
-          source_dir="$RUNNER_TEMP/website-literar"
-          python3 -m zipfile -e site-literar-sursa.zip "$source_dir"
-          for entry in .gitignore README.md Raport-integritate.md assets content scripts site.json source; do
-            test ! -e "$entry"
-            cp -R "$source_dir/$entry" .
-          done
-          git add .gitignore README.md Raport-integritate.md assets content scripts site.json source
-          git rm site-literar-sursa.zip
-          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Instalează sursele ediției literare'
-          git push origin HEAD:refs/heads/main
-      - name: Identifică revizia sursei
-        id: revision
-        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
-
   publish:
-    needs: source
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     permissions:
       contents: read
       pages: write
@@ -52,7 +24,6 @@ jobs:
       - name: Preia sursa
         uses: actions/checkout@v6
         with:
-          ref: ${{ needs.source.outputs.revision }}
           persist-credentials: false
       - name: Citește adresa oficială GitHub Pages
         uses: actions/configure-pages@v5
