@@ -19,7 +19,6 @@ AUTHOR = "Octavian Petrescu"
 PREVIEW_URL = "https://example.invalid/"
 INDEX = "poezii/index.html"
 CHRONOLOGY = "cronologie/index.html"
-MONTHS = "ianuarie februarie martie aprilie mai iunie iulie august septembrie octombrie noiembrie decembrie".split()
 ALPHABET = "aăâbcdefghiîjklmnopqrsștțuvwxyz"
 BODY_OPEN = "<!-- corp-literar:inceput -->"
 BODY_END = "<!-- corp-literar:sfarsit -->"
@@ -72,14 +71,13 @@ def page(path, current, title, description, body, base, published, config, struc
         nav.append(f'<a href="{at(route)}"{is_current}>{label}</a>')
     scripts = f'<script defer src="{at("assets/paths.js")}"></script>'
     if search:
-        scripts += f'<script defer src="{at("assets/catalog.js")}"></script>'
-    scripts += f'<script defer src="{at("assets/site.js")}"></script>'
+        scripts += f'<script defer src="{at("assets/catalog.js")}?v=2"></script>'
+    scripts += f'<script defer src="{at("assets/site.js")}?v=2"></script>'
     robots = "index, follow" if published else "noindex, nofollow"
     url = canonical(base, path)
     verification = config.get("google_site_verification")
     verify_tag = f'<meta name="google-site-verification" content="{e(verification)}">' if verification and path == "index.html" else ""
     kind = "article" if post is not None else "website"
-    article = f'<meta property="article:published_time" content="{e(post["date"])}">' if post else ""
     source_path = post["path"] if post else ""
     name = AUTHOR if path == "index.html" else f"{title} | {AUTHOR}"
     return f"""<!doctype html>
@@ -97,8 +95,8 @@ def page(path, current, title, description, body, base, published, config, struc
 <meta property="og:title" content="{e(name)}">
 <meta property="og:description" content="{e(description)}">
 <meta property="og:url" content="{e(url)}">
-{article}{verify_tag}
-<link rel="stylesheet" href="{at("assets/site.css")}">
+{verify_tag}
+<link rel="stylesheet" href="{at("assets/site.css")}?v=2">
 <script src="{at("assets/theme.js")}"></script>
 <script type="application/ld+json">{js(structured)}</script>
 {scripts}
@@ -118,8 +116,7 @@ def page(path, current, title, description, body, base, published, config, struc
 
 def row(post, current):
     return (f'<li><a class="row" href="{e(href(current, post["path"]))}">'
-            f'<span class="row-title">{e(post["title"])}</span>'
-            f'<time datetime="{e(post["date_html"])}">{e(post["date_text"])}</time></a></li>')
+            f'<span class="row-title">{e(post["title"])}</span></a></li>')
 
 
 def entries(posts, current):
@@ -165,25 +162,22 @@ def home(posts):
 
 
 def catalogue(posts, current, alpha):
-    key = (lambda p: letter(p["title"])) if alpha else (lambda p: p["date"][:10])
-    groups = []
-    for i, (heading, batch) in enumerate(groupby(posts, key), 1):
-        if not alpha:
-            d = datetime.fromisoformat(heading)
-            heading = f"{d.day} {MONTHS[d.month - 1]} {d.year}"
-        groups.append((f"grup-{i}", heading, entries(batch, current)))
-    jump = ""
     if alpha:
+        groups = [(f"grup-{i}", heading, entries(batch, current))
+                  for i, (heading, batch) in enumerate(groupby(posts, lambda p: letter(p["title"])), 1)]
         jump = '<nav class="jump" aria-label="Sari la literă">' + "".join(
             f'<a href="#{ident}">{e(label)}</a>' for ident, label, _ in groups) + "</nav>"
-    sections = "".join(f'<section class="division" aria-labelledby="{ident}"><h2 id="{ident}">{e(label)}</h2>{lis}</section>'
-                       for ident, label, lis in groups)
+        content = jump + "".join(
+            f'<section class="division" aria-labelledby="{ident}"><h2 id="{ident}">{e(label)}</h2>{lis}</section>'
+            for ident, label, lis in groups)
+    else:
+        content = entries(posts, current)
     title = "Index alfabetic" if alpha else "Index cronologic"
     return f"""<main class="wrap" id="continut">
 <div class="index-intro"><p class="label">Poezii</p><h1>{title}</h1>{index_trail(current)}</div>
 <section class="collection" aria-label="{title}">
 <div class="collection-head"><p>{len(posts)} de postări</p>{search_box()}</div>
-{search_results()}<div data-default-content>{jump}{sections}</div>
+{search_results()}<div data-default-content>{content}</div>
 </section></main>"""
 
 
@@ -208,9 +202,6 @@ def poem(post, older, newer, fallback):
 <h1 data-literary-title>
 {e(post["title"])}
 </h1>
-<time class="published" data-literary-date datetime="{e(post["date_html"])}">
-{e(post["date_text"])}
-</time>
 </header>
 <div class="manuscript{extra}" data-literary-body>{BODY_OPEN}{text}{BODY_END}</div>
 </article>{nav}
@@ -223,7 +214,7 @@ def schema(base, path, title, post=None):
     url = canonical(base, path)
     if post:
         work = {"@type": "CreativeWork", "@id": url + "#text", "name": title, "url": url,
-                "inLanguage": "ro", "author": {"@id": author_id}, "datePublished": post["date"],
+                "inLanguage": "ro", "author": {"@id": author_id},
                 "mainEntityOfPage": url}
         if post.get("url"):
             work["isBasedOn"] = post["url"]
@@ -258,7 +249,7 @@ def write_site(out, config, originals, additions, base, published):
         fallback = posts[0 if i else min(1, len(posts) - 1)]["path"]
         older = posts[i + 1] if i + 1 < len(posts) else None
         newer = posts[i - 1] if i else None
-        description = f'{post["title"]} — {AUTHOR}. Publicat: {post["date_text"]}.'
+        description = f'{post["title"]} — {AUTHOR}.'
         add(post["path"], None, post["title"], description, poem(post, older, newer, fallback), post)
 
     for path, document in documents.items():
@@ -266,7 +257,7 @@ def write_site(out, config, originals, additions, base, published):
         dest.parent.mkdir(parents=True, exist_ok=True)
         dest.write_text(document, encoding="utf-8")
 
-    catalog = [[p["path"], p["title"], p["date_html"], p["date_text"], inline_text(p)] for p in alpha]
+    catalog = [[p["path"], p["title"], inline_text(p)] for p in alpha]
     (styles / "catalog.js").write_text(f"window.literaryCatalog={js(catalog)};\n", encoding="utf-8")
     (styles / "paths.js").write_text(f"window.literaryPaths={js([p['path'] for p in posts])};\n", encoding="utf-8")
     node = ElementTree.Element("urlset", xmlns="http://www.sitemaps.org/schemas/sitemap/0.9")

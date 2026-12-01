@@ -18,6 +18,7 @@ THEMES = ("light", "dark")
 class Document(HTMLParser):
     def __init__(self, path):
         super().__init__(convert_charrefs=True)
+        self.path = path
         self.links = []
         self.ids = set()
         self.canonical = None
@@ -27,6 +28,7 @@ class Document(HTMLParser):
 
     def handle_starttag(self, tag, attrs):
         info = dict(attrs)
+        require(tag != "time", f"Dată publicată în HTML: {self.path}")
         ident = info.get("id")
         if ident:
             require(ident not in self.ids, f"ID HTML repetat: {ident}")
@@ -48,9 +50,8 @@ def article_parts(document):
     require(document.count(BODY_OPEN) == document.count(BODY_END) == 1, "Delimitare a corpului literar diferită.")
     body = document.split(BODY_OPEN, 1)[1].split(BODY_END, 1)[0]
     title = re.findall(r"<h1 data-literary-title>(.*?)</h1>", document, re.S)
-    date = re.findall(r'<time class="published" data-literary-date datetime="([^"]*)">(.*?)</time>', document, re.S)
-    require(len(title) == len(date) == 1, "Titlu sau dată literară lipsă.")
-    return title[0], date[0], body
+    require(len(title) == 1, "Titlu literar lipsă sau duplicat.")
+    return title[0], body
 
 
 def diff_at(actual, expected):
@@ -73,6 +74,7 @@ def check_files(site, posts, base, expected, published):
         require(doc.meta.get("robots") == ("index, follow" if published else "noindex, nofollow"),
                 f"Directivă robots diferită: {path}")
         require(doc.meta.get("description") and doc.meta.get("og:title"), f"Metadate lipsă: {path}")
+        require("article:published_time" not in doc.meta, f"Dată publicată în metadate: {path}")
         for address in doc.links:
             target = urlsplit(address)
             if target.scheme or target.netloc:
@@ -90,10 +92,8 @@ def check_files(site, posts, base, expected, published):
 
     for post in posts:
         path = post["path"]
-        title, (date_iso, date), body = article_parts(read(site / path))
+        title, body = article_parts(read(site / path))
         exact(title, "\n" + e(post["title"]) + "\n", path + " / titlu HTML")
-        exact(date, "\n" + e(post["date_text"]) + "\n", path + " / dată afișată")
-        exact(date_iso, e(post["date_html"]), path + " / datetime")
         expected_body = "\n" + post["html"] + "\n" if post["format"] == "blogger" else e(post["text"])
         exact(body, expected_body, path + " / corp HTML")
     for path in (INDEX, CHRONOLOGY):
@@ -115,11 +115,10 @@ def check_files(site, posts, base, expected, published):
 def browser_reference(post):
     if post["format"] == "blogger":
         reference = post["browser"]
-        return {key: reference[key] for key in ("dom", "visible", "title", "titleVisible", "date", "dateVisible", "dateIso")}
+        return {key: reference[key] for key in ("dom", "visible", "title", "titleVisible")}
     return {
         "dom": post["text"], "visible": post["text"], "title": "\n" + post["title"] + "\n",
-        "titleVisible": None, "date": "\n" + post["date_text"] + "\n", "dateVisible": None,
-        "dateIso": post["date_html"],
+        "titleVisible": None,
     }
 
 
@@ -202,7 +201,7 @@ def report_file(path, originals, additions, facts, browser, page_count):
         "| Diferențe de text, omisiuni sau erori | 0 |", "",
         "## Metodă", "",
         "Corpul HTML importat este comparat caracter cu caracter cu răspunsul Blogger integral. "
-        "Titlul și data afișată sunt verificate separat. Linkurile și sitemap-ul sunt comparate cu inventarul generat.", "",
+        "Titlul este verificat separat. Linkurile și sitemap-ul sunt comparate cu inventarul generat.", "",
         f"Motorul verificat raportează: {engine}. "
         "Fiecare pagină a fost verificată la 390, 768 și 1440 px, în ambele teme, cu scripturile site-ului dezactivate. "
         "Am comparat textul DOM cu captura paginii publice Blogger, caracter cu caracter. "
@@ -215,8 +214,7 @@ def report_file(path, originals, additions, facts, browser, page_count):
         "Tipul «cu mai multe părți» provine din secțiunile numerotate existente în corpul original. "
         "Părțile rămân pe aceeași pagină și în aceeași ordine. "
         "«Proiect 20» este inclus integral, ca postare literară de un singur rând.", "",
-        "Fluxul Blogger păstrează milisecundele pentru sortare și metadate. Câmpul datetime din HTML "
-        "reproduce precizia paginii Blogger, iar data vizibilă păstrează scrierea originală.", "",
+        "Datele de publicare din arhiva Blogger sunt folosite la ordonarea cronologică.", "",
         "Paginarea publică nu a afișat patru adrese prezente în flux, sitemap și arhiva pe zile. "
         "Fiecare dintre acestea are o pagină individuală verificată.", "",
     ]
