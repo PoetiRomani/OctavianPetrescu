@@ -36,8 +36,8 @@
   function fold(value) {
     return value.normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase("ro");
   }
-  const catalog = window.literaryCatalog.map(([path, title, iso, date, content]) => ({
-    path, title, iso, date, key: fold(title + "\n" + content),
+  const catalog = window.literaryCatalog.map(([path, title, content]) => ({
+    path, title, key: fold(title + "\n" + content),
   }));
   function renderSearch() {
     const terms = fold(input.value).trim().split(/\s+/).filter(Boolean);
@@ -53,14 +53,11 @@
       const row = document.createElement("li");
       const link = document.createElement("a");
       const title = document.createElement("span");
-      const time = document.createElement("time");
       link.className = "row";
       link.href = document.body.dataset.root + post.path;
       title.className = "row-title";
       title.textContent = post.title;
-      time.dateTime = post.iso;
-      time.textContent = post.date;
-      link.append(title, time);
+      link.append(title);
       row.append(link);
       fragment.append(row);
     }
