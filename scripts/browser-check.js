@@ -23,15 +23,11 @@ async function audit(frame) {
     });
     const body = doc.querySelector("[data-literary-body]");
     const title = doc.querySelector("[data-literary-title]");
-    const date = doc.querySelector("[data-literary-date]");
     const observed = {
       dom: body?.textContent,
       visible: body?.innerText,
       title: title?.textContent,
       titleVisible: title?.innerText,
-      date: date?.textContent,
-      dateVisible: date?.innerText,
-      dateIso: date?.getAttribute("datetime"),
     };
     const differences = [];
     const source = doc.getElementById("source-fragment");

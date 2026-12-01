@@ -21,10 +21,12 @@ try {
   const siteRoot = resolve(sitePath);
   await page.goto(home);
   assert.equal(await page.locator("main h1").textContent(), "Octavian Petrescu");
+  assert.equal(await page.locator("main time").count(), 0);
 
   const index = page.getByRole("link", { name: "Explorează poeziile" });
   await index.click();
   assert.equal(await page.locator("main h1").textContent(), "Index cronologic");
+  assert.equal(await page.locator("[data-default-content] > .entries").count(), 1);
   const indexLinks = page.getByRole("navigation", { name: "Indexuri" }).getByRole("link");
   assert.deepEqual(await indexLinks.allTextContents(), ["Index cronologic", "Index alfabetic"]);
   const search = page.getByRole("searchbox");
@@ -37,6 +39,7 @@ try {
   await search.fill(target[1].normalize("NFD").replace(/\p{M}/gu, "").trim());
   const byTitle = page.locator("[data-search-results] .row").filter({ hasText: target[1].trim() });
   assert(await byTitle.count());
+  assert.equal(await page.locator("[data-search-results] time").count(), 0);
   await search.fill("salbaticele stanci");
   assert.equal(await page.locator("[data-search-results] .row-title").filter({ hasText: "AKHTAMAR" }).count(), 1);
   await search.press("Escape");
